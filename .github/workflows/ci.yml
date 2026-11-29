@@ -1,0 +1,45 @@
+name: CI
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  core-tests:
+    name: Core tests
+    runs-on: macos-15
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show toolchain
+        run: swift --version
+
+      - name: Unit tests
+        run: ./scripts/test.sh
+
+  ios-build:
+    name: iOS build
+    runs-on: macos-26
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Show toolchain
+        run: xcodebuild -version
+
+      - name: Use the example Spotify secrets (client ID is only read for the connect button)
+        run: cp DriveVerse/Resources/Secrets.example.plist DriveVerse/Resources/Secrets.plist
+
+      - name: Build for the simulator
+        run: >-
+          xcodebuild build
+          -project DriveVerse.xcodeproj
+          -scheme DriveVerse
+          -sdk iphonesimulator
+          -destination 'generic/platform=iOS Simulator'
+          CODE_SIGNING_ALLOWED=NO

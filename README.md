@@ -4,6 +4,10 @@
 
 <h1 align="center">DriveVerse</h1>
 
+<p align="center">
+  <a href="https://github.com/praveetgupta/driveverse/actions/workflows/ci.yml"><img src="https://github.com/praveetgupta/driveverse/actions/workflows/ci.yml/badge.svg" alt="CI"></a>
+</p>
+
 <p align="center"><strong>Live, time-synced song lyrics on your car's CarPlay screen — for whatever you're already playing in Apple Music or Spotify.</strong></p>
 
 <p align="center">
@@ -11,6 +15,12 @@
 </p>
 
 <p align="center"><em>Lyrics advancing live on the lock screen. The same Live Activity mirrors onto CarPlay on iOS 26. (<a href="assets/demo.mp4">watch the clip</a>)</em></p>
+
+<p align="center">
+  <img src="assets/screenshots/home.png" alt="DriveVerse home: now playing with the current lyric" width="200">
+  <img src="assets/screenshots/lyrics.png" alt="Full-screen synced lyrics" width="200">
+  <img src="assets/screenshots/settings.png" alt="DriveVerse settings" width="200">
+</p>
 
 DriveVerse watches whatever song is playing, finds the synced lyrics for it, and shows the current line (plus the one coming up) right on your CarPlay display, lock screen, and Dynamic Island. You keep using Apple Music or Spotify exactly like you always do. DriveVerse just rides along and puts the words on screen.
 
@@ -86,17 +96,20 @@ If you *do* want Spotify:
 
 ### 3. Sign and run
 
-Open the project in Xcode, pick the **DriveVerse** scheme, and set your signing team on both the `DriveVerse` and `DriveVerseWidgets` targets (Signing & Capabilities tab). Plug in your iPhone and hit Run.
+Copy the example local config and fill in your own values:
 
-**You'll need your own bundle identifier.** Bundle IDs are globally unique, and the one in this repo is already registered, so signing will fail with "cannot be registered to your development team" until you change it. Edit `project.yml` and replace `com.praveetgupta` with something of your own (the widget ID must stay a child of the app ID):
-
-```yaml
-bundleIdPrefix: com.yourname                             # options
-PRODUCT_BUNDLE_IDENTIFIER: com.yourname.driveverse       # DriveVerse target
-PRODUCT_BUNDLE_IDENTIFIER: com.yourname.driveverse.widgets   # DriveVerseWidgets target
+```bash
+cp Config/Local.example.xcconfig Config/Local.xcconfig
 ```
 
-Then run `./scripts/generate.sh` to regenerate the project.
+Then edit `Config/Local.xcconfig` and set:
+
+- `DEVELOPMENT_TEAM` — your Apple Developer team ID (Xcode → Settings → Accounts, or developer.apple.com → Membership details).
+- `BUNDLE_ID_PREFIX` — your own prefix, e.g. `com.yourname`.
+
+**You'll need your own bundle identifier.** Bundle IDs are globally unique, and the one in this repo is already registered, so signing will fail with "cannot be registered to your development team" until you change it. The prefix you set is used for both the app and the widget (which must stay a child of the app ID).
+
+`Local.xcconfig` is gitignored — no project edits and no regeneration needed. Plug in your iPhone, pick the **DriveVerse** scheme, and hit Run.
 
 ### 4. First-launch permissions
 
@@ -117,6 +130,8 @@ You don't have to open the app every time. DriveVerse includes two Shortcuts act
 1. Open the **Shortcuts** app → **Automation** → **+**.
 2. Pick **CarPlay** → **Connects** → **Run Immediately** → add the **Start Drive Mode** action.
 3. Make a second one: **CarPlay** → **Disconnects** → **Run Immediately** → **Stop Drive Mode**.
+
+The same steps are also inside the app: **Settings → Drive Mode & battery → Start automatically with CarPlay**.
 
 Now getting in the car starts DriveVerse in the background and puts up the lyrics tile on its own (it shows "♪ Waiting for music…" until you press play). Leaving the car shuts it all down so nothing keeps running in the background.
 
@@ -155,20 +170,28 @@ It covers lyric parsing, title/artist matching, the sync engine, the LRCLIB clie
 - If a song isn't in LRCLIB, you'll see "No lyrics found." Misses are re-checked the next day; hits are cached.
 - Romanization uses the standard system transliteration, which is very readable but occasionally a little literal.
 - There's no dedicated CarPlay dashboard widget yet — the Live Activity covers the driving experience. It's a possible future addition.
+- The app is dark-only by design — the whole UI is built around the Night Drive palette, so Light Mode isn't offered.
 
 ## How the project is organized
 
 ```
+Config/           Shared xcconfig build settings (Base.xcconfig + your gitignored Local.xcconfig)
 DriveVerse/
-├── App/            App entry point, Drive Mode shortcuts, and the main wiring
+├── App/            App entry point, Drive Mode shortcuts, demo mode, and the main wiring
 ├── Core/
 │   ├── NowPlaying/ Apple Music + Spotify sources and which one to trust
 │   ├── Lyrics/     LRCLIB client, parser, matcher, cache, romanizer
 │   ├── Sync/       Keeps the lyric line matched to the playback position
 │   ├── Auth/       Spotify login (PKCE, Keychain, token refresh)
+│   ├── Setup/      What the Home setup card checks
+│   ├── Format/     Small display helpers (e.g. time formatting)
 │   └── KeepAlive/  Drive Mode background location session
 ├── LiveActivity/   The lyrics tile shown on CarPlay / lock screen
-├── Features/       Home, full-screen lyrics, Settings (SwiftUI)
+├── Features/
+│   ├── Home/       The home screen and its cards
+│   ├── LyricsView/ The full-screen synced lyrics view
+│   ├── Settings/   Settings and the Drive Mode guide
+│   └── Shared/     The Night Drive palette and shared view bits
 └── Resources/      Assets, Info.plist, Secrets files
 DriveVerseWidgets/  Live Activity + Dynamic Island UI
 DriveVerseTests/    The test suite
