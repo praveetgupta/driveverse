@@ -3,6 +3,9 @@ import WidgetKit
 import SwiftUI
 import ActivityKit
 
+/// Matches the app's soft violet (#A78BFA) instead of the system blue tint.
+private let softViolet = Color(red: 0xA7 / 255, green: 0x8B / 255, blue: 0xFA / 255)
+
 @main
 struct DriveVerseWidgetsBundle: WidgetBundle {
     var body: some Widget {
@@ -22,7 +25,7 @@ struct LyricsLiveActivity: Widget {
                 DynamicIslandExpandedRegion(.leading) {
                     Image(systemName: context.state.isPlaying ? "music.note" : "pause.fill")
                         .font(.title3)
-                        .foregroundStyle(.tint)
+                        .foregroundStyle(softViolet)
                         .padding(.leading, 4)
                 }
                 DynamicIslandExpandedRegion(.center) {
@@ -44,7 +47,7 @@ struct LyricsLiveActivity: Widget {
                 }
             } compactLeading: {
                 Image(systemName: context.state.isPlaying ? "music.note" : "pause.fill")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(softViolet)
             } compactTrailing: {
                 Text(context.state.currentLine)
                     .font(.caption2)
@@ -52,7 +55,7 @@ struct LyricsLiveActivity: Widget {
                     .frame(maxWidth: 72)
             } minimal: {
                 Image(systemName: "music.note")
-                    .foregroundStyle(.tint)
+                    .foregroundStyle(softViolet)
             }
         }
         // CarPlay (and the Watch Smart Stack) render the .small family;

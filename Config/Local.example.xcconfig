@@ -1,0 +1,10 @@
+// Copy this file to Local.xcconfig (same folder) and fill in your own values.
+// Local.xcconfig is gitignored so these never land in the repo.
+
+// Your Apple ID's development team — found in Xcode → Settings → Accounts,
+// or https://developer.apple.com/account (Membership details).
+DEVELOPMENT_TEAM = ABCDE12345
+
+// Your own bundle prefix — bundle IDs are globally unique per signing
+// account, so this must differ from anyone else's copy of the app.
+BUNDLE_ID_PREFIX = com.yourname

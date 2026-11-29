@@ -4,6 +4,7 @@ struct SettingsView: View {
     @EnvironmentObject private var model: AppModel
     @AppStorage(AppModel.pollIntervalKey) private var pollInterval: Double = 5
     @State private var cacheCleared = false
+    @State private var cacheResetTask: Task<Void, Never>?
 
     var body: some View {
         Form {
@@ -45,6 +46,12 @@ struct SettingsView: View {
                 Button("Clear lyrics cache") {
                     model.clearLyricsCache()
                     cacheCleared = true
+                    cacheResetTask?.cancel()
+                    cacheResetTask = Task {
+                        try? await Task.sleep(for: .seconds(2))
+                        guard !Task.isCancelled else { return }
+                        cacheCleared = false
+                    }
                 }
                 if cacheCleared {
                     Label("Cache cleared", systemImage: "checkmark.circle.fill")
@@ -57,7 +64,9 @@ struct SettingsView: View {
             }
 
             Section {
-                EmptyView()
+                NavigationLink("Start automatically with CarPlay") {
+                    DriveModeGuideView()
+                }
             } header: {
                 Text("Drive Mode & battery")
             } footer: {
@@ -65,17 +74,30 @@ struct SettingsView: View {
             }
 
             Section {
-                EmptyView()
+                LabeledContent("Version") {
+                    Text(versionString)
+                        .foregroundStyle(.secondary)
+                }
+                Link("Lyrics by LRCLIB", destination: URL(string: "https://lrclib.net")!)
+                Link("Source on GitHub", destination: URL(string: "https://github.com/praveetgupta/driveverse")!)
             } header: {
                 Text("About")
             } footer: {
                 Text("DriveVerse is a personal-use app. Lyrics are fetched from the community-run LRCLIB API for private, non-commercial display. Do not distribute this app without a licensed lyrics provider.")
             }
         }
+        .scrollContentBackground(.hidden)
+        .background { NightBackground() }
         .navigationTitle("Settings")
 #if os(iOS)
         .navigationBarTitleDisplayMode(.inline)
 #endif
+    }
+
+    private var versionString: String {
+        let version = Bundle.main.object(forInfoDictionaryKey: "CFBundleShortVersionString") as? String ?? "?"
+        let build = Bundle.main.object(forInfoDictionaryKey: "CFBundleVersion") as? String ?? "?"
+        return "\(version) (\(build))"
     }
 
     private var pinBinding: Binding<SourcePin> {

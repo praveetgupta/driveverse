@@ -1,0 +1,4 @@
+// Personal values (signing team, your own bundle prefix) live in Local.xcconfig,
+// which is gitignored. See Local.example.xcconfig.
+BUNDLE_ID_PREFIX = com.praveetgupta
+#include? "Local.xcconfig"

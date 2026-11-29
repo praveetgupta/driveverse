@@ -1,27 +1,30 @@
 import SwiftUI
+#if os(iOS)
+import UIKit
+#endif
 
 struct HomeView: View {
     @EnvironmentObject private var model: AppModel
 
     var body: some View {
         NavigationStack {
-            ScrollView {
-                VStack(spacing: 16) {
-                    NowPlayingCard()
-                    LyricPreviewCard()
-                    SpotifySection()
-                    DriveModeCard()
-                    if model.appleMusicAuth == .denied {
-                        InfoBanner(
-                            symbol: "exclamationmark.triangle",
-                            text: "Apple Music detection is off. Allow Media & Apple Music access in Settings → DriveVerse."
-                        )
+            ZStack {
+                NightBackground()
+                ScrollView {
+                    VStack(spacing: 16) {
+                        HeroCard()
+                        DriveModeCard()
+                        SourcesCard()
+                        SetupCard()
+                        if let message = model.errorMessage {
+                            ErrorBanner(message: message) {
+                                model.errorMessage = nil
+                            }
+                        }
                     }
-                    if let message = model.errorMessage {
-                        InfoBanner(symbol: "xmark.octagon", text: message)
-                    }
+                    .padding()
                 }
-                .padding()
+                .scrollContentBackground(.hidden)
             }
             .navigationTitle("DriveVerse")
             .toolbar {
@@ -36,182 +39,232 @@ struct HomeView: View {
     }
 }
 
-// MARK: - Now playing
-
-private struct NowPlayingCard: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            if let state = model.nowPlaying {
-                HStack {
-                    SourceBadge(source: state.source)
-                    Spacer()
-                    Image(systemName: state.isPlaying ? "play.fill" : "pause.fill")
-                        .foregroundStyle(.secondary)
-                }
-                Text(state.title)
-                    .font(.title2.bold())
-                    .lineLimit(2)
-                Text(state.artist)
-                    .foregroundStyle(.secondary)
-                if let position = model.position, state.durationMs != nil {
-                    ProgressView(value: position.trackProgress)
-                        .tint(.accentColor)
-                }
-            } else {
-                Label("Nothing playing", systemImage: "music.note")
-                    .foregroundStyle(.secondary)
-                Text("Start a song in Apple Music or Spotify — DriveVerse picks it up automatically.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
-    }
-}
-
-struct SourceBadge: View {
-    let source: MusicSource
-
-    var body: some View {
-        Text(source.displayName)
-            .font(.caption.bold())
-            .padding(.horizontal, 8)
-            .padding(.vertical, 3)
-            .background(source == .spotify ? .green.opacity(0.25) : .pink.opacity(0.25),
-                        in: Capsule())
-    }
-}
-
-// MARK: - Lyrics preview → full screen
-
-private struct LyricPreviewCard: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        NavigationLink {
-            LyricsScreen()
-        } label: {
-            VStack(alignment: .leading, spacing: 6) {
-                HStack {
-                    Label("Lyrics", systemImage: "quote.opening")
-                        .font(.caption.bold())
-                        .foregroundStyle(.secondary)
-                    Spacer()
-                    Image(systemName: "chevron.right")
-                        .font(.caption)
-                        .foregroundStyle(.secondary)
-                }
-                switch model.lyricsState {
-                case .idle:
-                    Text("Lyrics show up here").foregroundStyle(.secondary)
-                case .loading:
-                    Text("Finding lyrics…").foregroundStyle(.secondary)
-                case .synced:
-                    Text(model.position?.currentLine ?? "♪")
-                        .font(.headline)
-                        .lineLimit(2)
-                    if let next = model.position?.nextLine {
-                        Text(next)
-                            .foregroundStyle(.secondary)
-                            .lineLimit(1)
-                    }
-                case .plain:
-                    Text("Lyrics available (not synced)").font(.headline)
-                case .instrumental:
-                    Text("Instrumental 🎶").foregroundStyle(.secondary)
-                case .notFound:
-                    Text("No lyrics found").foregroundStyle(.secondary)
-                case .failed:
-                    Text("Couldn't load lyrics").foregroundStyle(.secondary)
-                }
-            }
-            .frame(maxWidth: .infinity, alignment: .leading)
-            .padding()
-            .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
-        }
-        .buttonStyle(.plain)
-    }
-}
-
-// MARK: - Spotify
-
-private struct SpotifySection: View {
-    @EnvironmentObject private var model: AppModel
-
-    var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            Label("Spotify", systemImage: "music.note.tv")
-                .font(.caption.bold())
-                .foregroundStyle(.secondary)
-
-            if !model.spotifyAuth.hasClientID {
-                Text("Add your Spotify client ID: copy Secrets.example.plist to Secrets.plist and paste the ID from developer.spotify.com. See README.")
-                    .font(.footnote)
-                    .foregroundStyle(.secondary)
-            } else if model.spotifyNeedsReconnect {
-                InfoBanner(symbol: "exclamationmark.triangle",
-                           text: "Spotify session expired.")
-                connectButton(title: "Reconnect Spotify")
-            } else if model.spotifyConnected {
-                Label("Connected", systemImage: "checkmark.circle.fill")
-                    .foregroundStyle(.green)
-            } else {
-                connectButton(title: "Connect Spotify")
-            }
-        }
-        .frame(maxWidth: .infinity, alignment: .leading)
-        .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
-    }
-
-    private func connectButton(title: String) -> some View {
-        Button {
-#if os(iOS)
-            Task { await model.connectSpotify() }
-#endif
-        } label: {
-            Text(title)
-                .frame(maxWidth: .infinity)
-        }
-        .buttonStyle(.borderedProminent)
-    }
-}
-
 // MARK: - Drive Mode
 
 private struct DriveModeCard: View {
     @EnvironmentObject private var model: AppModel
+    @Environment(\.dynamicTypeSize) private var dynamicTypeSize
+
+    private var icon: some View {
+        ZStack {
+            Circle().fill(Night.softViolet.opacity(0.2))
+            Image(systemName: "car.fill")
+                .foregroundStyle(Night.softViolet)
+        }
+        .frame(width: 36, height: 36)
+    }
+
+    private var modeToggle: some View {
+        Toggle(isOn: $model.driveMode) {
+            Text("Drive Mode").font(.headline)
+        }
+        .tint(Night.violet)
+    }
+
+    private var description: some View {
+        Text(model.driveMode
+             ? "On — lyrics stay live in the background. Turn it off when you leave the car."
+             : "Keeps lyrics updating on CarPlay and the lock screen while the phone is locked. Uses extra battery.")
+            .font(.footnote)
+            .foregroundStyle(.secondary)
+    }
 
     var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            Toggle(isOn: $model.driveMode) {
-                Label("Drive Mode", systemImage: "car.fill")
-                    .font(.headline)
+        Group {
+            if dynamicTypeSize.isAccessibilitySize {
+                VStack(alignment: .leading, spacing: 10) {
+                    HStack(alignment: .top, spacing: 12) {
+                        icon
+                        modeToggle
+                    }
+                    description
+                }
+            } else {
+                HStack(alignment: .top, spacing: 12) {
+                    icon
+
+                    VStack(alignment: .leading, spacing: 6) {
+                        modeToggle
+                        description
+                    }
+                }
             }
-            Text("Keeps lyrics updating in the background for CarPlay. Uses a little more battery — turn it on only while driving.")
-                .font(.footnote)
-                .foregroundStyle(.secondary)
         }
-        .padding()
-        .background(.quaternary.opacity(0.5), in: RoundedRectangle(cornerRadius: 16))
+        .nightCard()
     }
 }
 
-// MARK: - Shared bits
+// MARK: - Sources
 
-struct InfoBanner: View {
-    let symbol: String
-    let text: String
+private struct SourcesCard: View {
+    @EnvironmentObject private var model: AppModel
+    @State private var connecting = false
 
     var body: some View {
-        Label(text, systemImage: symbol)
-            .font(.footnote)
+        VStack(spacing: 0) {
+            appleMusicRow
+            Divider().overlay(Color.white.opacity(0.08))
+            spotifyRow
+        }
+        .nightCard()
+    }
+
+    private var appleMusicRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "applelogo")
+                .foregroundStyle(Night.softViolet)
+                .frame(width: 24)
+            Text("Apple Music")
+            Spacer()
+            switch model.appleMusicAuth {
+            case .authorized:
+                Label("Ready", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .font(.subheadline)
+            case .unknown:
+                Text("Waiting for permission")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            case .denied:
+                Text("Access off")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                OpenSettingsButton()
+            }
+        }
+        .padding(.vertical, 10)
+    }
+
+    private var spotifyRow: some View {
+        HStack(spacing: 12) {
+            Image(systemName: "music.note.tv")
+                .foregroundStyle(Night.softViolet)
+                .frame(width: 24)
+            Text("Spotify")
+            Spacer()
+            if !model.spotifyAuth.hasClientID {
+                Text("Add a client ID to enable (see README)")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+            } else if model.spotifyNeedsReconnect {
+                Text("Session expired")
+                    .font(.subheadline)
+                    .foregroundStyle(.secondary)
+                connectButton(title: "Reconnect")
+            } else if model.spotifyConnected {
+                Label("Connected", systemImage: "checkmark.circle.fill")
+                    .foregroundStyle(.green)
+                    .font(.subheadline)
+            } else {
+                connectButton(title: "Connect")
+            }
+        }
+        .padding(.vertical, 10)
+    }
+
+    private func connectButton(title: String) -> some View {
+        Button(title) {
+#if os(iOS)
+            connecting = true
+            Task {
+                await model.connectSpotify()
+                connecting = false
+            }
+#endif
+        }
+        .disabled(connecting)
+    }
+}
+
+// MARK: - Setup
+
+/// Only rendered when SetupAdvisor finds something that would stop the
+/// pipeline. A denied Apple Music grant already shows in the Sources card,
+/// so the card itself lists only the Live Activity issues.
+private struct SetupCard: View {
+    @EnvironmentObject private var model: AppModel
+
+    private var issues: [SetupIssue] {
+        SetupAdvisor.issues(
+            appleMusic: model.appleMusicAuth,
+            liveActivitiesEnabled: model.liveActivitiesEnabled,
+            frequentUpdatesEnabled: model.frequentUpdatesEnabled
+        ).filter { $0 != .appleMusicDenied }
+    }
+
+    var body: some View {
+        if !issues.isEmpty {
+            VStack(alignment: .leading, spacing: 14) {
+                Label("Setup", systemImage: "checklist")
+                    .font(.headline)
+                ForEach(issues, id: \.self) { issue in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(title(for: issue))
+                        Text(consequence(for: issue))
+                            .font(.footnote)
+                            .foregroundStyle(.secondary)
+                        OpenSettingsButton()
+                    }
+                }
+            }
             .frame(maxWidth: .infinity, alignment: .leading)
-            .padding(10)
-            .background(.yellow.opacity(0.15), in: RoundedRectangle(cornerRadius: 10))
+            .nightCard()
+        }
+    }
+
+    private func title(for issue: SetupIssue) -> String {
+        switch issue {
+        case .liveActivitiesOff: return "Live Activities are off"
+        case .frequentUpdatesOff: return "More Frequent Updates is off"
+        case .appleMusicDenied: return "Apple Music access is off"
+        }
+    }
+
+    private func consequence(for issue: SetupIssue) -> String {
+        switch issue {
+        case .liveActivitiesOff:
+            return "Lyrics can't appear on the lock screen or CarPlay until Live Activities are allowed for DriveVerse."
+        case .frequentUpdatesOff:
+            return "Lyrics freeze after about a minute in the background unless Settings → DriveVerse → Live Activities → More Frequent Updates is on."
+        case .appleMusicDenied:
+            return "DriveVerse can't see what's playing in Apple Music."
+        }
+    }
+}
+
+/// Shared "jump straight to DriveVerse's page in Settings" button.
+struct OpenSettingsButton: View {
+    var body: some View {
+        Button("Open Settings") {
+#if os(iOS)
+            if let url = URL(string: UIApplication.openSettingsURLString) {
+                UIApplication.shared.open(url)
+            }
+#endif
+        }
+        .font(.footnote.bold())
+    }
+}
+
+// MARK: - Error banner
+
+private struct ErrorBanner: View {
+    let message: String
+    let dismiss: () -> Void
+
+    var body: some View {
+        HStack(alignment: .top, spacing: 10) {
+            Image(systemName: "xmark.octagon")
+                .foregroundStyle(.orange)
+            Text(message)
+                .font(.footnote)
+            Spacer()
+            Button(action: dismiss) {
+                Image(systemName: "xmark")
+                    .foregroundStyle(.secondary)
+            }
+            .accessibilityLabel("Dismiss")
+        }
+        .nightCard()
     }
 }

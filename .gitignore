@@ -3,6 +3,10 @@
 .swiftpm/
 
 # Xcode
+build/
+
+# Personal build settings (see Config/Local.example.xcconfig)
+Config/Local.xcconfig
 xcuserdata/
 DerivedData/
 *.xcresult

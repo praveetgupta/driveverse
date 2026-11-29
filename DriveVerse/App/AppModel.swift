@@ -38,18 +38,14 @@ final class AppModel: ObservableObject {
     @Published private(set) var spotifyConnected = false
     @Published private(set) var spotifyNeedsReconnect = false
     @Published var errorMessage: String?
+    /// ActivityKit toggles in Settings, mirrored so the Home setup card can
+    /// point at anything that would freeze the lyric tile in the background.
+    @Published private(set) var liveActivitiesEnabled = true
+    @Published private(set) var frequentUpdatesEnabled = true
     @Published var driveMode = false {
         didSet {
 #if os(iOS)
             liveActivity.holdWhilePaused = driveMode
-#if canImport(ActivityKit)
-            // Without this Settings toggle the frequent-updates Info.plist
-            // key is inert and ActivityKit's standard budget silently
-            // freezes the tile after roughly a minute of lyric updates.
-            if driveMode, !ActivityAuthorizationInfo().frequentPushesEnabled {
-                errorMessage = "For smooth lyrics, turn on Settings → DriveVerse → Live Activities → More Frequent Updates."
-            }
-#endif
 #endif
             syncLiveActivity()
         }
@@ -96,7 +92,16 @@ final class AppModel: ObservableObject {
 #if os(iOS)
         let apple = AppleMusicSource()
         appleSource = apple
+#if DEBUG
+        if DemoMode.isEnabled {
+            applePublisher = Just(DemoMode.state(now: Date())).eraseToAnyPublisher()
+            appleMusicAuth = .authorized
+        } else {
+            applePublisher = apple.statePublisher
+        }
+#else
         applePublisher = apple.statePublisher
+#endif
 #else
         applePublisher = Just<NowPlayingState?>(nil).eraseToAnyPublisher()
 #endif
@@ -123,6 +128,15 @@ final class AppModel: ObservableObject {
     func start() {
         guard !started else { return }
         started = true
+        refreshLiveActivityFlags()
+#if DEBUG
+        guard !DemoMode.isEnabled else {
+            // Demo mode never touches the real sources — no media prompt, no
+            // Spotify polling — but the sync engine still runs on the fixed track.
+            syncEngine.startTicking()
+            return
+        }
+#endif
 #if os(iOS)
         appleSource.start()
 #endif
@@ -136,10 +150,24 @@ final class AppModel: ObservableObject {
     /// detection snaps the line immediately.
     func foregroundResync() {
         guard started else { return }
+        refreshLiveActivityFlags()
+#if DEBUG
+        guard !DemoMode.isEnabled else { return }
+#endif
 #if os(iOS)
         appleSource.refresh()
 #endif
         spotifySource.pollNow()
+    }
+
+    /// Settings → DriveVerse → Live Activities gates updates outside the app;
+    /// read it on every foreground return so the setup card stays truthful.
+    private func refreshLiveActivityFlags() {
+#if os(iOS) && canImport(ActivityKit)
+        let info = ActivityAuthorizationInfo()
+        liveActivitiesEnabled = info.areActivitiesEnabled
+        frequentUpdatesEnabled = info.frequentPushesEnabled
+#endif
     }
 
     /// Entry point for the Start Drive Mode intent. May run with the app
@@ -220,10 +248,19 @@ final class AppModel: ObservableObject {
             .store(in: &cancellables)
 
 #if os(iOS)
+#if DEBUG
+        if !DemoMode.isEnabled {
+            appleSource.authStatusSubject
+                .receive(on: DispatchQueue.main)
+                .sink { [weak self] in self?.appleMusicAuth = $0 }
+                .store(in: &cancellables)
+        }
+#else
         appleSource.authStatusSubject
             .receive(on: DispatchQueue.main)
             .sink { [weak self] in self?.appleMusicAuth = $0 }
             .store(in: &cancellables)
+#endif
 #endif
     }
 
@@ -287,6 +324,17 @@ final class AppModel: ObservableObject {
         lyricsTask?.cancel()
         syncEngine.setLyrics([])
         lyricsState = .loading
+
+#if DEBUG
+        if DemoMode.isEnabled {
+            let lines = LRCParser.parse(DemoMode.lrc).map {
+                LRCLine(timeMs: $0.timeMs, text: Transliterator.latinized($0.text))
+            }
+            lyricsState = .synced(lines)
+            syncEngine.setLyrics(lines)
+            return
+        }
+#endif
 
         lyricsTask = Task { [weak self] in
             guard let self else { return }
