@@ -7,7 +7,7 @@ struct CachedLyrics: Codable, Equatable {
 }
 
 /// Disk cache for lyric lookups, keyed by track signature.
-/// Per CLAUDE.md §2.5: local-only, entries never served past 30 days.
+/// Per DESIGN.md §2.5: local-only, entries never served past 30 days.
 /// Negative results (`notFound`) are retried after a day.
 final class LyricsCache {
     static let maxAge: TimeInterval = 30 * 24 * 3600

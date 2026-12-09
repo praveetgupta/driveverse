@@ -19,7 +19,7 @@ enum KeepAliveError: Error {
 /// update their Live Activities. Accuracy is deliberately coarse — the fix
 /// keeps the process alive; the positions are irrelevant and never stored.
 ///
-/// ⚠️ App Store note (CLAUDE.md §6): using location purely as a keep-alive
+/// App Store note (DESIGN.md §6): using location purely as a keep-alive
 /// would be rejected in App Review. Fine for a personally sideloaded build;
 /// a store build would need push-updated activities instead.
 final class BackgroundKeeper: NSObject, CLLocationManagerDelegate {

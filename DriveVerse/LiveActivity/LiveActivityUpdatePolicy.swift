@@ -1,6 +1,6 @@
 import Foundation
 
-/// Gate for Activity.update calls, per CLAUDE.md §5: update only when the
+/// Gate for Activity.update calls, per DESIGN.md §5: update only when the
 /// current line index changes, play/pause flips, or the track itself changes —
 /// never on the 500 ms tick.
 /// Pure value type so the policy is unit-testable without ActivityKit.

@@ -11,7 +11,7 @@ protocol SpotifyTokenProviding: AnyObject {
 extension SpotifyAuth: SpotifyTokenProviding {}
 
 /// Polls the Spotify Web API's currently-playing endpoint. 5 s while Spotify
-/// is playing, 15 s while idle-probing, per CLAUDE.md §4.3. Never talks to the
+/// is playing, 15 s while idle-probing, per DESIGN.md §4.3. Never talks to the
 /// Spotify app — Web API only, Developer-Mode app, account owner.
 final class SpotifySource: NowPlayingSource {
     static let endpoint = URL(string: "https://api.spotify.com/v1/me/player/currently-playing")!

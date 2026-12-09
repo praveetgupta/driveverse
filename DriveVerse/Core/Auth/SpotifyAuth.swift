@@ -204,7 +204,7 @@ struct SpotifyTokenClient {
 
 enum SecretsLoader {
     /// Reads the Spotify client ID from Secrets.plist (gitignored — see
-    /// Secrets.example.plist). Never hardcoded, per CLAUDE.md §2.8.
+    /// Secrets.example.plist). Never hardcoded, per DESIGN.md §2.8.
     static var spotifyClientID: String? {
         guard let url = Bundle.main.url(forResource: "Secrets", withExtension: "plist"),
               let dict = NSDictionary(contentsOf: url) as? [String: Any],

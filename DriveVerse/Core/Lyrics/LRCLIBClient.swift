@@ -38,7 +38,7 @@ struct LRCLIBClient {
         self.baseURL = baseURL
     }
 
-    /// Fallback chain per CLAUDE.md §4.7:
+    /// Fallback chain per DESIGN.md §4.7:
     /// `/api/get` with album → `/api/get` without album → `/api/search`
     /// (best result = duration within ±3 s and normalized title match).
     func fetchLyrics(title: String, artist: String, album: String?, durationMs: Int?) async throws -> LyricsFetchResult {
