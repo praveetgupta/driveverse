@@ -17,7 +17,7 @@ enum SourcePin: String, CaseIterable, Identifiable {
     }
 }
 
-/// Pure arbitration per CLAUDE.md §4.4:
+/// Pure arbitration per DESIGN.md §4.4:
 /// Apple Music playing wins (local, exact position) → Spotify playing →
 /// otherwise keep the last known track, marked not playing.
 enum NowPlayingArbiter {

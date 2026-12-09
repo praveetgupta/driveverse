@@ -297,7 +297,7 @@ final class AppModel: ObservableObject {
 #endif
     }
 
-    /// Deviation from CLAUDE.md §6 (owner's decision): Drive Mode now means
+    /// Deviation from the initial design in DESIGN.md §6: Drive Mode now means
     /// "stay awake until toggled off", not "awake only while an activity is
     /// up" — pauses of any length (parking, calls, coffee stops) must survive
     /// without reopening the app, because a suspended app can neither detect
